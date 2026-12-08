@@ -1,0 +1,53 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+*.spec
+.env
+.env.*
+config.json
+
+# Project
+models/
+output/
+temp/
+*.wav
+*.mp3
+*.mp4
+*.mkv
+*.avi
+*.mov
+*.rar
+*.zip
+*.7z
+*.ckpt
+*.nemo
+*.safetensors
+
+# Binaries (FFmpeg bundled, do not commit full archive)
+bin/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Local backups, optional runtimes and recordings
+backups/
+runtime-*/
+*.bak
+*.log
+*.m4a
+*.flac
+*.ogg
+
+!demo/sound-check.wav

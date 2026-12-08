@@ -1,0 +1,33 @@
+# Whisper — запасные локальные модели
+faster-whisper>=1.1.0
+mlx-whisper; platform_system == "Darwin" and platform_machine == "arm64"
+
+# GigaAM v3 — специализированная русская модель (версия main с v3 E2E)
+gigaam @ git+https://github.com/salute-developers/GigaAM.git@7447938d791c4f3e643386ee22c33777004293a5
+
+# WhisperX — транскрипция + диаризация
+whisperx>=3.8.0
+pyannote.audio>=4.0.0
+
+# Сохранить NeMo для обратной совместимости
+nemo_toolkit[asr]; platform_system != "Darwin"
+
+# Audio/Video processing
+ffmpeg-python
+pydub
+librosa
+soundfile
+
+# GUI
+customtkinter
+tkinterdnd2
+
+# Build
+pyinstaller
+
+# Utils
+tqdm
+numpy
+
+# Process-tree shutdown used by the GUI
+psutil
