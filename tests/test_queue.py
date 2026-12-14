@@ -2,6 +2,8 @@ import sys,time,tempfile,threading
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import gui
+import json, os
+from unittest.mock import patch
 errors=[]
 gui.messagebox.showinfo=lambda *a,**k:errors.append(('unexpected info',a))
 gui.messagebox.showerror=lambda *a,**k:errors.append(('unexpected error',a))
@@ -68,6 +70,30 @@ with tempfile.TemporaryDirectory() as tmp:
         assert app.bottom_bar.master is app
         assert app.transcribe_btn.master.master is app.bottom_bar
         assert app.status_label.master is app.bottom_bar
+        with patch.dict(os.environ, {cfg["env_key"]: "" for cfg in gui.PROVIDERS.values()}):
+            app.mode_var.set("API (облако)")
+            app._on_mode_changed(app.mode_var.get())
+            for label, provider in gui.API_PROVIDERS.items():
+                app.api_provider_var.set(label)
+                app._on_api_provider_changed(label)
+                assert not app.api_key_entry.get()
+                assert app.api_plan.cget("text") == gui.PROVIDERS[provider]["limits"]
+                with patch.object(gui.webbrowser, "open") as browser:
+                    app._open_api_url()
+                    browser.assert_called_once_with(gui.PROVIDERS[provider]["keys"], new=2)
+                app.api_key_entry.insert(0, "fake-key")
+                app._save_config()
+                assert "fake-key" not in app.CONFIG_PATH.read_text(encoding="utf-8")
+            app._save_api_key()
+            assert json.loads(app.CONFIG_PATH.read_text(encoding="utf-8"))["api_keys"] == {"assemblyai":"fake-key"}
+            app.api_provider_var.set(gui.PROVIDERS["groq"]["name"])
+            app._load_api_key()
+            assert not app.api_key_entry.get()
+            os.environ["GROQ_API_KEY"] = "fake-env"
+            app._load_api_key()
+            assert app.api_key_entry.get()=="fake-env"
+            app._save_config()
+            assert "fake-env" not in app.CONFIG_PATH.read_text(encoding="utf-8")
         assert not errors,errors
         print('PASS: deduplication, sequential queue, error continuation, cancellation, reset, fixed actions')
     finally:app._on_close()

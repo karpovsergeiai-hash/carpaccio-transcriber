@@ -30,6 +30,7 @@ if FFMPEG_DIRS:
 
 # --- Imports ---
 import customtkinter as ctk
+from api_transcribe import PROVIDERS
 from customtkinter import (
     CTk,
     CTkFrame,
@@ -106,12 +107,8 @@ MODEL_DETAILS = {
     "whisper-large-v3-turbo": "Лучший баланс скорости и качества · около 4 ГБ VRAM",
 }
 
-API_PROVIDERS = {
-    "Groq (Whisper Large V3)": "groq",
-    "OpenAI (Whisper-1)": "openai",
-    "Deepgram (Nova-2)": "deepgram",
-    "AssemblyAI": "assemblyai",
-}
+API_PROVIDERS = {cfg["name"]: key for key, cfg in PROVIDERS.items()}
+CLOUD_GUIDE = "https://github.com/karpovsergeiai-hash/carpaccio-transcriber/blob/main/CLOUD.md"
 
 # --- Theme: Dark Obsidian ---
 THEME = {
@@ -260,7 +257,7 @@ class TranscriberApp(CTk):
 
         version_label = CTkLabel(
             footer_frame,
-            text="v1.6 · Очередь файлов",
+            text="v1.6.2 · Очередь файлов",
             font=("Consolas", 9),
             text_color=THEME["muted"],
         )
@@ -650,23 +647,24 @@ class TranscriberApp(CTk):
         )
         self.api_key_status.pack(side="left", padx=(8, 0))
 
-        self.api_hint_label = CTkLabel(
-            self.api_frame,
-            text="💡 Получить ключ →",
-            font=("Segoe UI", 10, "underline"),
-            text_color=THEME["info"],
-            cursor="hand2",
+        self.api_plan = CTkLabel(
+            self.api_frame, text="", font=("Segoe UI", 12), wraplength=510,
+            justify="left", text_color=THEME["text"],
         )
-        self.api_hint_label.pack(anchor="w", pady=(0, 10))
-        self.api_hint_label.bind("<Button-1>", lambda e: self._open_api_url())
-
-        # Provider URLs
-        self.API_URLS = {
-            "Groq (Whisper Large V3)": "https://console.groq.com/keys",
-            "OpenAI (Whisper-1)": "https://platform.openai.com/api-keys",
-            "Deepgram (Nova-2)": "https://console.deepgram.com/signup",
-            "AssemblyAI": "https://www.assemblyai.com/app/",
-        }
+        self.api_plan.pack(anchor="w", pady=(0, 3))
+        cloud_links = CTkFrame(self.api_frame, fg_color="transparent")
+        cloud_links.pack(anchor="w")
+        for caption, callback in (
+            ("Получить ключ ↗", self._open_api_url),
+            ("Инструкция и тарифы ↗", lambda: webbrowser.open(CLOUD_GUIDE, new=2)),
+        ):
+            link = CTkLabel(cloud_links, text=caption, font=("Segoe UI", 12, "underline"),
+                            text_color=THEME["info"], cursor="hand2")
+            link.pack(side="left", padx=(0, 18))
+            link.bind("<Button-1>", lambda event, action=callback: action())
+        CTkLabel(self.api_frame, text="Аудио отправляется выбранному сервису. «Сохранить» запишет ключ на диск без шифрования.",
+                 font=("Segoe UI", 11), text_color=THEME["muted"], wraplength=510,
+                 justify="left").pack(anchor="w", pady=(0, 8))
 
         # Output dir selector
         self._load_config()
@@ -1126,11 +1124,7 @@ class TranscriberApp(CTk):
                 cfg["mode"] = "api"
                 provider = API_PROVIDERS.get(self.api_provider_var.get(), "groq")
                 cfg["api_provider"] = provider
-                key = self.api_key_entry.get().strip()
-                if key:
-                    if "api_keys" not in cfg:
-                        cfg["api_keys"] = {}
-                    cfg["api_keys"][provider] = key
+                # Only the explicit Save button may persist an API key.
             else:
                 cfg["mode"] = "local"
             with open(self.CONFIG_PATH, "w", encoding="utf-8") as f:
@@ -1195,64 +1189,33 @@ class TranscriberApp(CTk):
             self.local_frame.pack(fill="x", pady=(0, 0))
 
     def _on_api_provider_changed(self, value):
-        """Обновляет подсказку для выбранного провайдера."""
-        hints = {
-            "Groq (Whisper Large V3)": "💡 Получить ключ на groq.com →",
-            "OpenAI (Whisper-1)": "💡 Получить ключ на platform.openai.com →",
-            "Deepgram (Nova-2)": "💡 Получить ключ на console.deepgram.com →",
-            "AssemblyAI": "💡 Получить ключ на assemblyai.com →",
-        }
-        self.api_hint_label.configure(text=hints.get(value, ""))
         self._load_api_key()
 
     def _open_api_url(self):
-        """Открывает браузер со страницей получения API ключа."""
-        provider = self.api_provider_var.get()
-        url = self.API_URLS.get(provider)
-        if url:
-            webbrowser.open(url, new=2)
-            self._log(f"Открыта страница: {url}", tag="info")
+        provider = API_PROVIDERS[self.api_provider_var.get()]
+        webbrowser.open(PROVIDERS[provider]["keys"], new=2)
 
     def _load_api_key(self):
-        """Загружает сохранённый API ключ для выбранного провайдера."""
+        # Clear the previous provider even if config.json cannot be read.
+        self.api_key_entry.delete(0, "end")
+        self._show_key_status("empty")
+        provider = API_PROVIDERS[self.api_provider_var.get()]
+        cfg = PROVIDERS[provider]
+        self.api_plan.configure(text=cfg["limits"])
         try:
-            provider_label = self.api_provider_var.get()
-            provider = API_PROVIDERS.get(provider_label, "groq")
-
-            # Update hint label for current provider
-            hints = {
-                "Groq (Whisper Large V3)": "💡 Получить ключ на groq.com →",
-                "OpenAI (Whisper-1)": "💡 Получить ключ на platform.openai.com →",
-                "Deepgram (Nova-2)": "💡 Получить ключ на console.deepgram.com →",
-                "AssemblyAI": "💡 Получить ключ на assemblyai.com →",
-            }
-            self.api_hint_label.configure(text=hints.get(provider_label, ""))
-
             if self.CONFIG_PATH.exists():
-                with open(self.CONFIG_PATH, "r", encoding="utf-8") as f:
-                    cfg = json.load(f)
-                keys = cfg.get("api_keys", {})
-                if provider in keys and keys[provider]:
-                    self.api_key_entry.delete(0, "end")
-                    self.api_key_entry.insert(0, keys[provider])
+                saved = json.loads(self.CONFIG_PATH.read_text(encoding="utf-8"))
+                key = saved.get("api_keys", {}).get(provider, "")
+                if isinstance(key, str) and key.strip():
+                    self.api_key_entry.insert(0, key.strip())
                     self._show_key_status("saved")
                     return
-
-            # If not found in config, check environment variables
-            from api_transcribe import PROVIDERS
-            env_key = PROVIDERS.get(provider, {}).get("env_key")
-            if env_key:
-                val = os.environ.get(env_key, "").strip()
-                if val:
-                    self.api_key_entry.delete(0, "end")
-                    self.api_key_entry.insert(0, val)
-                    self._show_key_status("env")
-                    return
-
-            self.api_key_entry.delete(0, "end")
-            self._show_key_status("empty")
-        except Exception:
-            pass
+        except (OSError, ValueError, AttributeError):
+            self._log("Не удалось прочитать сохранённые ключи.", tag="warn")
+        key = os.environ.get(cfg["env_key"], "").strip()
+        if key:
+            self.api_key_entry.insert(0, key)
+            self._show_key_status("env")
 
     def _on_api_key_changed(self):
         """Вызывается при изменении текста в поле ключа."""
@@ -1476,18 +1439,11 @@ class TranscriberApp(CTk):
         # Check API key if in API mode
         if self.mode_var.get() == "API (облако)":
             provider = API_PROVIDERS[self.api_provider_var.get()]
-            api_key = self.api_key_entry.get().strip()
-            if not api_key:
-                from api_transcribe import PROVIDERS
-                env_key = PROVIDERS.get(provider, {}).get("env_key")
-                if env_key:
-                    api_key = os.environ.get(env_key, "").strip()
-            if not api_key:
-                from api_transcribe import PROVIDERS
-                env_key = PROVIDERS.get(provider, {}).get("env_key")
+            env_key = PROVIDERS[provider]["env_key"]
+            if not self.api_key_entry.get().strip():
                 messagebox.showwarning(
                     "Нет API ключа",
-                    f"Введите API ключ для выбранного провайдера и нажмите 💾 Сохранить.\n\n"
+                    f"Введите ключ выбранного сервиса. Сохранять ключ на диске необязательно.\n\n"
                     f"Или укажите его в системных переменных окружения ({env_key})."
                 )
                 return
@@ -1605,13 +1561,9 @@ class TranscriberApp(CTk):
                 # --- API MODE ---
                 provider = API_PROVIDERS[self._job["provider"]]
                 api_key = self._job["api_key"]
-                from api_transcribe import PROVIDERS
-                env_key = PROVIDERS.get(provider, {}).get("env_key")
-                if not api_key and env_key:
-                    api_key = os.environ.get(env_key, "").strip()
-                # Set API key in env for subprocess
-                if env_key:
-                    env[env_key] = api_key
+                for cfg in PROVIDERS.values():
+                    env.pop(cfg["env_key"], None)
+                env[PROVIDERS[provider]["env_key"]] = api_key
 
                 cmd = [
                     python_exe,
@@ -1726,7 +1678,8 @@ class TranscriberApp(CTk):
                 )
                 self._process = proc
             with log_path.open("w", encoding="utf-8", buffering=1) as log:
-                log.write(f"Input: {self._job['input']}\nModel: {self._job['model']}\n")
+                model = self._job["provider"] if self._job["mode"] == "API (облако)" else self._job["model"]
+                log.write(f"Input: {self._job['input']}\nModel: {model}\n")
                 for line in proc.stdout:
                     if "[OK] TXT:" in line:
                         continue  # Worker path is temporary. Log the final path below.
@@ -1843,7 +1796,10 @@ class TranscriberApp(CTk):
             if "[API] Извлечение аудио" in line:
                 self._set_step("file", "done")
                 self._set_step("audio", "active")
-            elif "[API] Провайдер" in line or "[OK] Готово" in line:
+            elif "[API] Отправляем" in line or "[API] Файл короткий" in line or "[API] Транскрибация чанка" in line:
+                self._set_step("audio", "done")
+                self._set_step("transcribe", "active")
+            elif "[OK] Готово" in line:
                 self._set_step("audio", "done")
                 self._set_step("diarize", "done")
                 self._set_step("transcribe", "done")

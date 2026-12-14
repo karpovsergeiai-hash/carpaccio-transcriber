@@ -1,6 +1,6 @@
 ﻿[Setup]
 AppName=Carpaccio Transcriber
-AppVersion=1.6.0
+AppVersion=1.6.2
 AppId=CarpaccioTranscriber.Desktop
 DefaultDirName={localappdata}\Programs\CarpaccioTranscriber
 PrivilegesRequired=lowest
@@ -14,7 +14,7 @@ SetupIconFile=assets\icon.ico
 UninstallDisplayIcon={app}\assets\icon.ico
 WizardStyle=modern
 OutputDir=dist
-OutputBaseFilename=Carpaccio-Transcriber-1.6.0-Windows-x64
+OutputBaseFilename=Carpaccio-Transcriber-1.6.2-Windows-x64
 Compression=lzma2
 SolidCompression=yes
 #ifdef SmokeTest
@@ -42,6 +42,7 @@ Source: "assets\icon-v2.ico"; DestDir: "{app}\assets"
 Source: "assets\icon.png"; DestDir: "{app}\assets"
 Source: "LICENSE"; DestDir: "{app}"
 Source: "ИНСТРУКЦИЯ.md"; DestDir: "{app}"
+Source: "CLOUD.md"; DestDir: "{app}"
 
 #ifndef SmokeTest
 [Icons]

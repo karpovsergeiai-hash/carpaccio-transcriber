@@ -21,6 +21,10 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Compile Python sources
         run: python -m compileall -q -x "[\\/]\.venv[\\/]" .
+      - name: Check cloud requests without API keys or audio uploads
+        run: |
+          python -m pip install "requests>=2.32,<3"
+          python -X utf8 tests/test_cloud.py
       - name: Check queue and file naming
         if: runner.os == 'Windows'
         run: |

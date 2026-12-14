@@ -12,25 +12,26 @@ import time
 from pathlib import Path
 
 import requests
+from transcriber_runtime import configure
 
 # --- Конфигурация провайдеров ---
 PROVIDERS = {
     "groq": {
-        "name": "Groq (Whisper-large-v3)",
+        "name": "Groq (Whisper Large V3)",
         "url": "https://api.groq.com/openai/v1/audio/transcriptions",
         "model": "whisper-large-v3",
         "env_key": "GROQ_API_KEY",
-        "free_tier": True,
-        "limits": "~20 requests/min, $20/month free",
+        "keys": "https://console.groq.com/keys",
+        "limits": "Free · до 30 мин аудио в час и 2 ч в сутки. Проверьте квоту в Limits.",
         "max_chunk_min": 8,  # 25MB limit -> ~8 min of 16kHz mono WAV
     },
     "openai": {
-        "name": "OpenAI (Whisper-1)",
+        "name": "OpenAI (GPT-Transcribe)",
         "url": "https://api.openai.com/v1/audio/transcriptions",
-        "model": "whisper-1",
+        "model": "gpt-transcribe",
         "env_key": "OPENAI_API_KEY",
-        "free_tier": False,
-        "limits": "Платный, ~$0.006/min",
+        "keys": "https://platform.openai.com/api-keys",
+        "limits": "Платный API · $0,0045 за минуту. Проверьте баланс API в Billing.",
         "max_chunk_min": 8,
     },
     "deepgram": {
@@ -38,17 +39,17 @@ PROVIDERS = {
         "url": "https://api.deepgram.com/v1/listen",
         "model": "nova-2",
         "env_key": "DEEPGRAM_API_KEY",
-        "free_tier": True,
-        "limits": "$200 credits для новых пользователей",
-        "max_chunk_min": None,  # No practical limit
+        "keys": "https://console.deepgram.com/",
+        "limits": "Разовый стартовый кредит $200. Затем оплата по использованию.",
+        "max_chunk_min": None,
     },
     "assemblyai": {
         "name": "AssemblyAI",
         "url": "https://api.assemblyai.com/v2/transcript",
-        "model": "best",
+        "model": "assemblyai-stt-3-7",
         "env_key": "ASSEMBLYAI_API_KEY",
-        "free_tier": True,
-        "limits": "50 часов бесплатно ( trial )",
+        "keys": "https://www.assemblyai.com/dashboard/api-keys",
+        "limits": "Пробный кредит до $50 однократно. Остаток виден в Billing.",
         "max_chunk_min": None,  # Uploads entire file
     },
 }
@@ -66,6 +67,7 @@ def get_audio_duration(audio_path: Path) -> float:
                 str(audio_path),
             ],
             capture_output=True,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             text=True,
             check=True,
             encoding="utf-8",
@@ -93,13 +95,14 @@ def extract_audio(input_path: Path, output_wav: Path, sample_rate: int = 16000) 
                     str(input_path),
                 ],
                 capture_output=True,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                 text=True,
                 check=True,
                 encoding="utf-8",
             )
             info = json.loads(result.stdout)
             stream = info["streams"][0]
-            if stream.get("sample_rate") == "16000" and stream.get("channels") == 1:
+            if stream.get("sample_rate") == "16000" and stream.get("channels") == 1 and input_path.stat().st_size < 24_000_000:
                 print("[API] Файл уже в нужном формате, копируем...")
                 shutil.copy(str(input_path), str(output_wav))
                 return output_wav
@@ -117,7 +120,7 @@ def extract_audio(input_path: Path, output_wav: Path, sample_rate: int = 16000) 
         str(output_wav),
     ]
     try:
-        subprocess.run(cmd, check=True, capture_output=True)
+        subprocess.run(cmd, check=True, capture_output=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except FileNotFoundError:
         print("ОШИБКА: ffmpeg не найден. Установите ffmpeg и добавьте в PATH.")
         sys.exit(1)
@@ -173,50 +176,19 @@ def get_api_key(provider: str) -> str:
     return key
 
 
-def transcribe_groq(audio_path: Path, api_key: str, language: str = None) -> str:
-    """Транскрибация через Groq API (Whisper-large-v3)."""
-    url = PROVIDERS["groq"]["url"]
-
-    with open(audio_path, "rb") as f:
-        files = {"file": (audio_path.name, f, "audio/wav")}
-        data = {"model": PROVIDERS["groq"]["model"]}
-        if language:
-            data["language"] = language
-
+def post_audio(provider: str, audio_path: Path, api_key: str, language: str = None) -> str:
+    cfg = PROVIDERS[provider]
+    data = {"model": cfg["model"]}
+    if language:
+        # GPT-Transcribe expects a multipart array, Whisper still takes a single code.
+        data["languages[]" if provider == "openai" else "language"] = language
+    with audio_path.open("rb") as f:
         response = requests.post(
-            url,
-            headers={"Authorization": f"Bearer {api_key}"},
-            files=files,
-            data=data,
-            timeout=120,
+            cfg["url"], headers={"Authorization": f"Bearer {api_key}"},
+            files={"file": ("audio.wav", f, "audio/wav")}, data=data, timeout=120,
         )
-
     response.raise_for_status()
-    result = response.json()
-    return result.get("text", "").strip()
-
-
-def transcribe_openai(audio_path: Path, api_key: str, language: str = None) -> str:
-    """Транскрибация через OpenAI API."""
-    url = PROVIDERS["openai"]["url"]
-
-    with open(audio_path, "rb") as f:
-        files = {"file": (audio_path.name, f, "audio/wav")}
-        data = {"model": PROVIDERS["openai"]["model"]}
-        if language:
-            data["language"] = language
-
-        response = requests.post(
-            url,
-            headers={"Authorization": f"Bearer {api_key}"},
-            files=files,
-            data=data,
-            timeout=120,
-        )
-
-    response.raise_for_status()
-    result = response.json()
-    return result.get("text", "").strip()
+    return (response.json().get("text") or "").strip()
 
 
 def transcribe_deepgram(audio_path: Path, api_key: str, language: str = "ru") -> str:
@@ -246,8 +218,8 @@ def transcribe_deepgram(audio_path: Path, api_key: str, language: str = "ru") ->
     try:
         transcript = result["results"]["channels"][0]["alternatives"][0]["transcript"]
         return transcript.strip()
-    except (KeyError, IndexError):
-        return str(result)
+    except (KeyError, IndexError, TypeError, AttributeError) as exc:
+        raise RuntimeError("Deepgram не вернул расшифровку. Проверьте запись и модель.") from exc
 
 
 def transcribe_assemblyai(audio_path: Path, api_key: str, language: str = "ru") -> str:
@@ -267,6 +239,7 @@ def transcribe_assemblyai(audio_path: Path, api_key: str, language: str = "ru") 
 
     data = {
         "audio_url": audio_url,
+        "speech_models": [PROVIDERS["assemblyai"]["model"], "universal-2"],
         "language_code": language or "ru",
         "punctuate": True,
         "format_text": True,
@@ -296,19 +269,17 @@ def transcribe_assemblyai(audio_path: Path, api_key: str, language: str = "ru") 
         status = poll_response.json()["status"]
 
         if status == "completed":
-            return poll_response.json().get("text", "").strip()
+            return (poll_response.json().get("text") or "").strip()
         elif status == "error":
-            raise RuntimeError(f"AssemblyAI transcription error: {poll_response.json().get('error', 'Unknown')}")
+            raise RuntimeError("AssemblyAI не обработал запись. Проверьте статус задания в кабинете.")
 
     raise TimeoutError("AssemblyAI transcription timed out")
 
 
 def transcribe_single(provider: str, audio_path: Path, api_key: str, language: str = None) -> str:
     """Транскрибирует один файл через выбранный провайдер."""
-    if provider == "groq":
-        return transcribe_groq(audio_path, api_key, language)
-    elif provider == "openai":
-        return transcribe_openai(audio_path, api_key, language)
+    if provider in ("groq", "openai"):
+        return post_audio(provider, audio_path, api_key, language)
     elif provider == "deepgram":
         return transcribe_deepgram(audio_path, api_key, language)
     elif provider == "assemblyai":
@@ -339,42 +310,52 @@ def transcribe_via_api(provider: str, audio_path: Path, language: str = None) ->
     # Decide if chunking is needed
     if chunk_min is not None and duration_sec > chunk_min * 60:
         print(f"[API] Файл длинный ({duration_sec/60:.1f} мин), разбиваем на чанки по {chunk_min} мин...")
-        temp_dir = Path(tempfile.gettempdir()) / "api_transcribe_chunks"
-        temp_dir.mkdir(parents=True, exist_ok=True)
-
-        chunks = split_audio_chunks(audio_path, temp_dir, chunk_min)
-        texts = []
-
-        for idx, chunk_path in enumerate(chunks, 1):
-            print(f"[API] Транскрибация чанка {idx}/{len(chunks)}...")
-            chunk_text = transcribe_single(provider, chunk_path, api_key, language)
-            texts.append(chunk_text)
-            print(f"  [{idx}/{len(chunks)}] {chunk_text[:80]}...")
-
-            # Rate limiting for Groq (~20 req/min = 1 req/3 sec)
-            if provider == "groq" and idx < len(chunks):
-                time.sleep(3)
-
-        # Cleanup chunks
-        for chunk_path in chunks:
-            try:
-                chunk_path.unlink()
-            except OSError:
-                pass
-
-        full_text = " ".join(texts)
+        with tempfile.TemporaryDirectory(prefix="carpaccio-api-") as work:
+            chunks = split_audio_chunks(audio_path, Path(work), chunk_min)
+            texts = []
+            for idx, chunk_path in enumerate(chunks, 1):
+                print(f"[API] Транскрибация чанка {idx}/{len(chunks)}...")
+                texts.append(transcribe_single(provider, chunk_path, api_key, language))
+                if provider == "groq" and idx < len(chunks):
+                    time.sleep(6)  # Free plan allows 10 requests/minute.
+            full_text = "\n\n".join(filter(None, texts))
     else:
         if chunk_min:
-            print(f"[API] Файл короткий ({duration_sec/60:.1f} мин ≤ {chunk_min} мин), отправляем целиком")
+            print(f"[API] Файл короткий ({duration_sec/60:.1f} мин <= {chunk_min} мин), отправляем целиком")
         else:
             print(f"[API] Отправляем файл целиком ({duration_sec/60:.1f} мин)")
         full_text = transcribe_single(provider, audio_path, api_key, language)
 
-    elapsed = time.time() - start
-    return full_text, elapsed
+    if not full_text.strip():
+        raise RuntimeError("Сервис не распознал речь. Проверьте громкость и язык записи.")
+    return full_text, time.time() - start
+
+
+def api_error(exc):
+    # A provider may echo credentials in its response. Never print raw HTTP bodies.
+    if isinstance(exc, requests.HTTPError) and exc.response is not None:
+        code = exc.response.status_code
+        hints = {
+            400: "Проверьте параметры модели, формат записи и остаток кредитов.",
+            401: "Ключ недействителен или истёк. Проверьте сервис и скопируйте новый ключ.",
+            402: "Проверьте баланс и тариф в кабинете сервиса.",
+            403: "Нет доступа. Проверьте регион, проект и разрешения ключа.",
+            413: "Слишком большой файл. Попробуйте фрагмент короче.",
+            429: "Достигнут лимит. Проверьте квоту, баланс и время сброса в кабинете.",
+        }
+        message = hints.get(code, "Сервис недоступен. Проверьте статус запроса в кабинете.")
+        return f"HTTP {code}. {message}"
+    if isinstance(exc, (requests.Timeout, TimeoutError)):
+        return "Сервис долго не отвечает. Перед повтором проверьте в кабинете, принято ли задание."
+    if isinstance(exc, requests.RequestException):
+        return "Ошибка соединения с сервисом. Проверьте сеть и доступность API."
+    if isinstance(exc, (ValueError, RuntimeError, OSError)):
+        return str(exc)
+    return "Не удалось получить текст. Проверьте состояние задания в кабинете сервиса."
 
 
 def main():
+    configure()
     parser = argparse.ArgumentParser(description="Облачная транскрибация через API")
     parser.add_argument("input", help="Путь к аудио/видео файлу")
     parser.add_argument(
@@ -408,13 +389,10 @@ def main():
 
     # Extract audio to temp WAV
     script_dir = Path(__file__).parent.resolve()
-    temp_dir = script_dir / "temp"
-    temp_dir.mkdir(exist_ok=True)
-    temp_wav = temp_dir / f"{input_path.stem}_16k.wav"
-    audio_path = extract_audio(input_path, temp_wav)
-
     try:
-        text, elapsed = transcribe_via_api(args.provider, audio_path, args.lang)
+        with tempfile.TemporaryDirectory(prefix="carpaccio-audio-") as work:
+            audio_path = extract_audio(input_path, Path(work) / "audio.wav")
+            text, elapsed = transcribe_via_api(args.provider, audio_path, args.lang)
 
         # Сохранить результат
         output_dir = Path(args.output).resolve() if args.output else script_dir / "output"
@@ -427,23 +405,9 @@ def main():
 
         print(f"[OK] Готово за {elapsed:.1f} сек")
         print(f"[OK] TXT: {txt_path}")
-        print("")
-        print("=" * 50)
-        print("РЕЗУЛЬТАТ:")
-        print("-" * 50)
-        print(text[:500] + ("..." if len(text) > 500 else ""))
-        print("=" * 50)
-
-    except Exception as e:
-        print(f"[ERROR] {e}")
+    except Exception as exc:
+        print(f"[ERROR] {api_error(exc)}")
         sys.exit(1)
-    finally:
-        # Cleanup temp audio
-        try:
-            if temp_wav.exists():
-                temp_wav.unlink()
-        except OSError:
-            pass
 
 
 if __name__ == "__main__":

@@ -24,7 +24,7 @@ cat > "$app/Contents/Info.plist" <<EOF
 <key>CFBundleName</key><string>Carpaccio Transcriber</string>
 <key>CFBundleIconFile</key><string>Carpaccio.icns</string>
 <key>CFBundleVersion</key><string>${GITHUB_RUN_NUMBER:-$(date +%s)}.${GITHUB_RUN_ATTEMPT:-1}</string>
-<key>CFBundleShortVersionString</key><string>1.6.1</string>
+<key>CFBundleShortVersionString</key><string>1.6.2</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>
@@ -33,4 +33,4 @@ EOF
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 ln -s /Applications "$stage/Applications"
-hdiutil create -quiet -ov -volname "Carpaccio Transcriber" -srcfolder "$stage" -format UDZO "dist/Carpaccio-Transcriber-1.6.1-macOS-arm64.dmg"
+hdiutil create -quiet -ov -volname "Carpaccio Transcriber" -srcfolder "$stage" -format UDZO "dist/Carpaccio-Transcriber-1.6.2-macOS-arm64.dmg"
