@@ -6,8 +6,8 @@
 
 | Ваш компьютер | Скачать | Как установить |
 | --- | --- | --- |
-| Windows 10 или 11, x64 | **[Установщик EXE](https://github.com/karpovsergeiai-hash/carpaccio-transcriber/releases/download/v1.6.0/Carpaccio-Transcriber-1.6.0-Windows-x64.exe)** | Откройте файл. Если сомневаетесь, оставьте «На процессоре» |
-| Mac с чипом Apple, macOS 14+ | **[Пробная сборка DMG](https://github.com/karpovsergeiai-hash/carpaccio-transcriber/releases/download/v1.6.1-macOS/Carpaccio-Transcriber-1.6.1-macOS-arm64.dmg)** | Перетащите приложение в «Программы» и откройте его оттуда |
+| Windows 10 или 11, x64 | **[Установщик EXE](https://github.com/karpovsergeiai-hash/carpaccio-transcriber/releases/download/v1.6.2/Carpaccio-Transcriber-1.6.2-Windows-x64.exe)** | Откройте файл. Если сомневаетесь, оставьте «На процессоре» |
+| Mac с чипом Apple, macOS 14+ | **[Пробная сборка DMG](https://github.com/karpovsergeiai-hash/carpaccio-transcriber/releases/download/v1.6.2/Carpaccio-Transcriber-1.6.2-macOS-arm64.dmg)** | Перетащите приложение в «Программы» и откройте его оттуда |
 
 При установке нужен интернет. На Windows мастер скачает около 1 ГБ для CPU или около 3,5 ГБ для NVIDIA. На Mac компоненты и GigaAM загружаются при первом запуске. Для Intel Mac сборки нет. У Windows EXE нет цифровой подписи. Версия Mac без подписи Developer ID и нотариального заверения Apple, поэтому macOS может заблокировать запуск.
 
@@ -21,7 +21,7 @@
 
 ![Два WAV в очереди Carpaccio на Windows](demo/queue.webp)
 
-Демо записано на версии 1.5 для Windows 11. GigaAM последовательно обработала два синтезированных WAV на NVIDIA RTX 2080 SUPER. Начиная с версии 1.6 все результаты одного запуска сохраняются рядом. В [автоматической проверке на macOS 26 с чипом Apple](https://github.com/karpovsergeiai-hash/carpaccio-transcriber/actions/runs/49288913494) GigaAM на процессоре выдала на этой записи тот же текст, включая пунктуацию.
+Демо записано на версии 1.5 для Windows 11. GigaAM последовательно обработала два синтезированных WAV на NVIDIA RTX 2080 SUPER. Начиная с версии 1.6 все результаты одного запуска сохраняются рядом. В [автоматической проверке на macOS 26 с чипом Apple](https://github.com/karpovsergeiai-hash/carpaccio-transcriber/actions/runs/49291044414) GigaAM на процессоре выдала на этой записи тот же текст, включая пунктуацию.
 
 ## Как расшифровать несколько записей за один раз
 
