@@ -16,11 +16,11 @@ GigaAM разбивает длинную запись на фрагменты с
 4. Нажмите **«Начать транскрибацию»**. Загрузка начинается при обработке первой записи. Простое переключение списка ничего не скачивает. Оставьте интернет включённым и дождитесь появления TXT. На медленном соединении первый запуск может быть заметно дольше следующих.
 5. Если собираетесь работать без интернета, отключите сеть и повторите тест. Каждая модель загружается отдельно. Для перехода обратно на GigaAM достаточно выбрать её в списке.
 
-| Модель | Дополнительная загрузка | Когда попробовать |
-| --- | ---: | --- |
-| [GigaAM v3 E2E RNNT](https://github.com/salute-developers/GigaAM) | 0 после установки, около 449 МБ входят в начальную загрузку | С неё стоит начать русскую расшифровку |
-| Whisper Large V3 Turbo | ≈ 1,6 ГБ | Хотите быстро проверить, как Whisper справится с вашими записями |
-| Whisper Large V3 | ≈ 3,1 ГБ | Хотите сравнить спорные фразы с результатом GigaAM и Turbo |
+| Модель | Размер загрузки |
+| --- | --- |
+| [GigaAM v3](https://github.com/salute-developers/GigaAM) | ≈ 449 МБ при установке |
+| Whisper Large V3 Turbo | ≈ 1,6 ГБ при первом запуске |
+| Whisper Large V3 | ≈ 3,1 ГБ при первом запуске |
 
 Объёмы округлены по размеру основных файлов весов. Дополнительно скачиваются настройки и словари. На Windows используются [Large V3](https://huggingface.co/Systran/faster-whisper-large-v3) и [Turbo](https://huggingface.co/mobiuslabsgmbh/faster-whisper-large-v3-turbo) для faster-whisper. На Mac с чипом Apple используются [Large V3](https://huggingface.co/mlx-community/whisper-large-v3-mlx) и [Turbo](https://huggingface.co/mlx-community/whisper-large-v3-turbo) для MLX. В графическом интерфейсе для Whisper задан русский язык.
 
@@ -28,11 +28,9 @@ GigaAM разбивает длинную запись на фрагменты с
 
 ## Где хранятся модели
 
-| Установка | Папка |
-| --- | --- |
-| Windows через EXE | `%LOCALAPPDATA%\Programs\CarpaccioTranscriber\models` |
-| Mac через приложение | `~/Library/Application Support/CarpaccioTranscriber/models` |
-| Из исходников | `models` рядом с `gui.py` |
+- **Windows из EXE** — `%LOCALAPPDATA%\Programs\CarpaccioTranscriber\models`
+- **Mac из DMG** — `~/Library/Application Support/CarpaccioTranscriber/models`
+- **Из исходников** — папка `models` рядом с `gui.py`.
 
 На Windows вставьте путь в адресную строку Проводника, на Mac откройте Finder и нажмите **⇧⌘G**. Внутри `gigaam` лежат русская модель и её словарь. Whisper хранит файлы в кэше Hugging Face. Папка результатов выбирается отдельно в окне программы.
 
@@ -40,19 +38,17 @@ GigaAM разбивает длинную запись на фрагменты с
 
 ## Как добавить русскую Podlodka на Windows
 
-Это дополнительный вариант для тех, кто хочет сравнить распознавание разговорной речи. Приложение ожидает [Podlodka](https://huggingface.co/bond005/whisper-large-v3-ru-podlodka) в формате **CTranslate2**. Исходные файлы `.safetensors` в эту папку копировать бесполезно.
+Приложение ожидает [Podlodka](https://huggingface.co/bond005/whisper-large-v3-ru-podlodka) в формате **CTranslate2**. Ниже есть ссылки на пять готовых файлов. Конвертировать модель вручную не нужно.
 
 1. Закройте приложение. Откройте [готовую конвертацию от bzikst на Hugging Face](https://huggingface.co/bzikst/faster-whisper-large-v3-ru-podlodka/tree/67aed7113802ce0b019774ed9d921eab4022d122). Это сторонний вариант модели, в установщик он не входит.
-2. Нажмите на каждое из пяти имён файлов в таблице ниже, чтобы начать загрузку. Сохраните исходные имена, включая расширения.
-3. Откройте папку моделей Windows из таблицы выше. Создайте внутри неё папку `podlodka-ct2`. Переместите в неё все пять файлов без дополнительной вложенной папки.
+2. Скачайте все пять файлов по ссылкам ниже. Сохраните исходные имена, включая расширения.
+3. Откройте [папку моделей Windows](#где-хранятся-модели). Создайте внутри неё папку `podlodka-ct2`. Переместите в неё все пять файлов без дополнительной вложенной папки.
 4. Снова откройте приложение и выберите **«Whisper Large V3 · Русская Podlodka»**. Проверьте короткую запись. Если пункта нет, убедитесь, что путь заканчивается на `models\podlodka-ct2\model.bin`.
 
-| Файл | Назначение |
-| --- | --- |
-| [model.bin](https://huggingface.co/bzikst/faster-whisper-large-v3-ru-podlodka/resolve/67aed7113802ce0b019774ed9d921eab4022d122/model.bin?download=true) | Веса, примерно 3,1 ГБ |
-| [config.json](https://huggingface.co/bzikst/faster-whisper-large-v3-ru-podlodka/resolve/67aed7113802ce0b019774ed9d921eab4022d122/config.json?download=true) | Параметры модели |
-| [preprocessor_config.json](https://huggingface.co/bzikst/faster-whisper-large-v3-ru-podlodka/resolve/67aed7113802ce0b019774ed9d921eab4022d122/preprocessor_config.json?download=true) | Подготовка звука |
-| [tokenizer.json](https://huggingface.co/bzikst/faster-whisper-large-v3-ru-podlodka/resolve/67aed7113802ce0b019774ed9d921eab4022d122/tokenizer.json?download=true) | Преобразование текста в токены |
-| [vocabulary.json](https://huggingface.co/bzikst/faster-whisper-large-v3-ru-podlodka/resolve/67aed7113802ce0b019774ed9d921eab4022d122/vocabulary.json?download=true) | Словарь |
+- [model.bin](https://huggingface.co/bzikst/faster-whisper-large-v3-ru-podlodka/resolve/67aed7113802ce0b019774ed9d921eab4022d122/model.bin?download=true) — веса, примерно 3,1 ГБ
+- [config.json](https://huggingface.co/bzikst/faster-whisper-large-v3-ru-podlodka/resolve/67aed7113802ce0b019774ed9d921eab4022d122/config.json?download=true) — параметры модели
+- [preprocessor_config.json](https://huggingface.co/bzikst/faster-whisper-large-v3-ru-podlodka/resolve/67aed7113802ce0b019774ed9d921eab4022d122/preprocessor_config.json?download=true) — подготовка звука
+- [tokenizer.json](https://huggingface.co/bzikst/faster-whisper-large-v3-ru-podlodka/resolve/67aed7113802ce0b019774ed9d921eab4022d122/tokenizer.json?download=true) — преобразование текста в токены
+- [vocabulary.json](https://huggingface.co/bzikst/faster-whisper-large-v3-ru-podlodka/resolve/67aed7113802ce0b019774ed9d921eab4022d122/vocabulary.json?download=true) — словарь
 
 Этот способ рассчитан на Windows. У Mac с чипом Apple другой формат моделей Whisper. Дополнения WhisperX и NeMo требуют отдельной настройки окружения. Установка одного файла модели не добавляет разделение по говорящим.
