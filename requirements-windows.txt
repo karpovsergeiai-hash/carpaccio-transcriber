@@ -1,0 +1,10 @@
+# Windows x64, Python 3.12. PyTorch is installed separately for CPU or CUDA.
+gigaam @ https://github.com/salute-developers/GigaAM/archive/7447938d791c4f3e643386ee22c33777004293a5.zip#sha256=17c9a57a8c76659feb112b4a6299391757d137fc50e5375d5613c46c379f3653
+faster-whisper==1.2.1
+ctranslate2==4.8.0
+customtkinter==5.2.2
+tkinterdnd2==0.4.3
+ffmpeg-binaries==1.1.0
+requests>=2.32,<3
+psutil>=6,<8
+soundfile>=0.13,<1

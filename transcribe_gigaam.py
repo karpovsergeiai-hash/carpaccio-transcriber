@@ -2,6 +2,7 @@
 """Локальная транскрибация русской речи через GigaAM v3."""
 
 import argparse
+import os
 import json
 import subprocess
 import sys
@@ -142,7 +143,7 @@ def _cuda_available() -> bool:
         return False
 
 
-def load_model(model_key: str, cache_dir: Path):
+def load_model(model_key: str, cache_dir: Path, device=None):
     try:
         import gigaam
     except ImportError as exc:
@@ -156,18 +157,53 @@ def load_model(model_key: str, cache_dir: Path):
         subprocess.run, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)
     )
     config = MODELS[model_key]
-    device = "cuda" if _cuda_available() else "cpu"
+    device = device or ("cuda" if _cuda_available() else "cpu")
+    if device == "cpu":
+        import torch
+        torch.set_num_threads(min(6, max(1, (os.cpu_count() or 2) // 2)))
     model_cache = cache_dir / "gigaam"
     model_cache.mkdir(parents=True, exist_ok=True)
     print(f"[2/4] Загрузка модели: {config['desc']}")
     print(f"[INFO] Устройство: {device}; кэш: {model_cache}")
-    return gigaam.load_model(
-        config["name"],
-        device=device,
-        fp16_encoder=device == "cuda",
-        use_flash=False,
-        download_root=str(model_cache),
-    )
+    def initialize():
+        return gigaam.load_model(
+            config["name"], device=device, fp16_encoder=device == "cuda",
+            use_flash=False, download_root=str(model_cache),
+        )
+
+    if sys.platform == "win32" and not str(model_cache.resolve()).isascii():
+        # SentencePiece's native Windows file loader fails on Cyrillic paths.
+        # Read through pathlib and give the tokenizer the identical model bytes.
+        import gigaam.decoding
+        from sentencepiece import SentencePieceProcessor
+
+        class UnicodeProcessor(SentencePieceProcessor):
+            def load(self, path):
+                return self.LoadFromSerializedProto(Path(path).read_bytes())
+
+        original = gigaam.decoding.SentencePieceProcessor
+        gigaam.decoding.SentencePieceProcessor = UnicodeProcessor
+        try:
+            return initialize()
+        finally:
+            gigaam.decoding.SentencePieceProcessor = original
+    return initialize()
+
+
+def recognize(model_key, cache_dir, audio_path, duration, temp_dir):
+    def run(device):
+        model = load_model(model_key, cache_dir, device)
+        return transcribe(model, audio_path, duration, temp_dir)
+
+    if _cuda_available():
+        try:
+            return run("cuda")
+        except (RuntimeError, OSError) as exc:
+            if not any(term in str(exc).lower() for term in
+                       ("cuda", "cudnn", "cublas", "nvidia", "device-side", "out of memory")):
+                raise
+            print(f"[WARN] Ошибка видеокарты: {exc}. Повтор на CPU.", flush=True)
+    return run("cpu")
 
 
 def save_result(output_dir: Path, base_name: str, text: str) -> Path:
@@ -206,8 +242,7 @@ def main() -> int:
             audio_path = extract_audio(input_path, temp_dir / "audio_16k.wav")
             duration = get_duration(audio_path)
             print(f"[INFO] Длительность: {duration:.1f} сек")
-            model = load_model(args.model, cache_dir)
-            text = transcribe(model, audio_path, duration, temp_dir)
+            text = recognize(args.model, cache_dir, audio_path, duration, temp_dir)
             save_result(output_dir, input_path.stem, text)
         return 0
     except Exception as exc:

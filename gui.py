@@ -8,13 +8,15 @@ import sys
 import subprocess
 import threading
 import queue
+import tempfile
+import importlib.util
 import traceback
 import json
 import webbrowser
 import multiprocessing
 import platform
 from pathlib import Path
-from transcriber_runtime import configure, result_file, stop_process_tree, paragraphs, check_model_ready
+from transcriber_runtime import configure, create_run_folder, publish_transcript, stop_process_tree, check_model_ready
 configure()
 from datetime import datetime
 
@@ -56,7 +58,7 @@ except Exception:
 def _get_default_output_dir() -> Path:
     """Returns a writable output directory. Falls back to Desktop/Transcriptions if C:/ fails."""
     candidates = [
-        Path("C:/Transcriptions"),
+        *([Path("C:/Transcriptions")] if sys.platform == "win32" else []),
         Path.home() / "Desktop" / "Transcriptions",
         Path(os.environ.get("LOCALAPPDATA", Path.home()))
         / "CarpaccioTranscriber"
@@ -66,9 +68,8 @@ def _get_default_output_dir() -> Path:
         try:
             p.mkdir(parents=True, exist_ok=True)
             # Test write
-            test = p / ".write_test"
-            test.write_text("ok")
-            test.unlink()
+            with tempfile.TemporaryFile(dir=p):
+                pass
             return p
         except Exception:
             continue
@@ -90,6 +91,12 @@ MODELS = {
     # NeMo — сохранены для совместимости
 }
 
+HAS_NEMO = importlib.util.find_spec("nemo") is not None
+if importlib.util.find_spec("whisperx") is None:
+    MODELS = {label: key for label, key in MODELS.items() if not key.startswith("whisperx-")}
+if not (SCRIPT_DIR / "models/podlodka-ct2/model.bin").is_file():
+    MODELS = {label: key for label, key in MODELS.items() if key != "whisper-podlodka"}
+
 MODEL_DETAILS = {
     "whisper-podlodka": "Русский Whisper для длинных разговоров · локально · FP16",
     "gigaam-v3-e2e-rnnt": "Русская речь · пунктуация и числа · компактнее Whisper · без спикеров",
@@ -100,10 +107,10 @@ MODEL_DETAILS = {
 }
 
 API_PROVIDERS = {
-    "Groq (Whisper-large-v3, free tier)": "groq",
-    "OpenAI (Whisper-1, платный)": "openai",
-    "Deepgram (Nova-2, $200 credits)": "deepgram",
-    "AssemblyAI (50ч free trial)": "assemblyai",
+    "Groq (Whisper Large V3)": "groq",
+    "OpenAI (Whisper-1)": "openai",
+    "Deepgram (Nova-2)": "deepgram",
+    "AssemblyAI": "assemblyai",
 }
 
 # --- Theme: Dark Obsidian ---
@@ -253,7 +260,7 @@ class TranscriberApp(CTk):
 
         version_label = CTkLabel(
             footer_frame,
-            text="v1.5 · Очередь файлов",
+            text="v1.6 · Очередь файлов",
             font=("Consolas", 9),
             text_color=THEME["muted"],
         )
@@ -285,7 +292,7 @@ class TranscriberApp(CTk):
 
         subtitle = CTkLabel(
             header_frame,
-            text="Аудио в текст · GigaAM для русского · файлы обрабатываются по очереди",
+            text="Аудио в текст · все результаты очереди сохраняются в одной папке",
             font=("Segoe UI", 12),
             text_color=THEME["muted"],
         )
@@ -568,7 +575,7 @@ class TranscriberApp(CTk):
 
         api_provider_label = CTkLabel(
             self.api_frame,
-            text="API Провайдер",
+            text="Облачный сервис получит аудио. Возможна оплата по его тарифам.",
             font=("Segoe UI", 11, "bold"),
             text_color=THEME["text"],
         )
@@ -645,7 +652,7 @@ class TranscriberApp(CTk):
 
         self.api_hint_label = CTkLabel(
             self.api_frame,
-            text="💡 Получить бесплатный ключ →",
+            text="💡 Получить ключ →",
             font=("Segoe UI", 10, "underline"),
             text_color=THEME["info"],
             cursor="hand2",
@@ -655,10 +662,10 @@ class TranscriberApp(CTk):
 
         # Provider URLs
         self.API_URLS = {
-            "Groq (Whisper-large-v3, free tier)": "https://console.groq.com/keys",
-            "OpenAI (Whisper-1, платный)": "https://platform.openai.com/api-keys",
-            "Deepgram (Nova-2, $200 credits)": "https://console.deepgram.com/signup",
-            "AssemblyAI (50ч free trial)": "https://www.assemblyai.com/app/",
+            "Groq (Whisper Large V3)": "https://console.groq.com/keys",
+            "OpenAI (Whisper-1)": "https://platform.openai.com/api-keys",
+            "Deepgram (Nova-2)": "https://console.deepgram.com/signup",
+            "AssemblyAI": "https://www.assemblyai.com/app/",
         }
 
         # Output dir selector
@@ -1165,7 +1172,7 @@ class TranscriberApp(CTk):
             self.diarize_check.pack_forget()
             self.speakers_frame.pack(anchor="w", pady=(10, 0))
             self.hf_token_frame.pack(anchor="w", pady=(12, 0))
-        elif model_key.startswith("gigaam-"):
+        elif model_key.startswith("gigaam-") or not HAS_NEMO:
             self.diarize_check.pack_forget()
             self.speakers_frame.pack_forget()
             self.hf_token_frame.pack_forget()
@@ -1190,10 +1197,10 @@ class TranscriberApp(CTk):
     def _on_api_provider_changed(self, value):
         """Обновляет подсказку для выбранного провайдера."""
         hints = {
-            "Groq (Whisper-large-v3, free tier)": "💡 Получить бесплатный ключ на groq.com →",
-            "OpenAI (Whisper-1, платный)": "💡 Получить ключ на platform.openai.com →",
-            "Deepgram (Nova-2, $200 credits)": "💡 Получить $200 credits на console.deepgram.com →",
-            "AssemblyAI (50ч free trial)": "💡 Получить 50ч бесплатно на assemblyai.com →",
+            "Groq (Whisper Large V3)": "💡 Получить ключ на groq.com →",
+            "OpenAI (Whisper-1)": "💡 Получить ключ на platform.openai.com →",
+            "Deepgram (Nova-2)": "💡 Получить ключ на console.deepgram.com →",
+            "AssemblyAI": "💡 Получить ключ на assemblyai.com →",
         }
         self.api_hint_label.configure(text=hints.get(value, ""))
         self._load_api_key()
@@ -1214,10 +1221,10 @@ class TranscriberApp(CTk):
 
             # Update hint label for current provider
             hints = {
-                "Groq (Whisper-large-v3, free tier)": "💡 Получить бесплатный ключ на groq.com →",
-                "OpenAI (Whisper-1, платный)": "💡 Получить ключ на platform.openai.com →",
-                "Deepgram (Nova-2, $200 credits)": "💡 Получить $200 credits на console.deepgram.com →",
-                "AssemblyAI (50ч free trial)": "💡 Получить 50ч бесплатно на assemblyai.com →",
+                "Groq (Whisper Large V3)": "💡 Получить ключ на groq.com →",
+                "OpenAI (Whisper-1)": "💡 Получить ключ на platform.openai.com →",
+                "Deepgram (Nova-2)": "💡 Получить ключ на console.deepgram.com →",
+                "AssemblyAI": "💡 Получить ключ на assemblyai.com →",
             }
             self.api_hint_label.configure(text=hints.get(provider_label, ""))
 
@@ -1361,8 +1368,7 @@ class TranscriberApp(CTk):
         if 0 <= index < len(self.queue_results):
             target = self.queue_results[index]["output"]
             if target and target.is_file():
-                self.last_output_path = target
-                self._open_result_or_dir()
+                self._show_result(target)
         return "break"
 
     def _clear_queue(self):
@@ -1418,6 +1424,8 @@ class TranscriberApp(CTk):
         self._batch_stop = False
         self._batch_index = 0
         self._batch_settings = None
+        self._batch_folder = None
+        self.last_output_path = None
         self.queue_results = []
         self._next_in_queue()
 
@@ -1490,6 +1498,13 @@ class TranscriberApp(CTk):
             except RuntimeError as exc:
                 messagebox.showerror('Модель не готова', str(exc))
                 return
+        if self._batch_folder is None:
+            try:
+                self._batch_folder = create_run_folder(OUTPUT_DIR, self.file_queue)
+            except OSError as exc:
+                messagebox.showerror("Выберите другую папку результатов", str(exc))
+                return
+            self._log(f"Папка результатов: {self._batch_folder}", tag="info")
         self.processing = True
         self.start_time = datetime.now()
         self._reset_steps()
@@ -1513,15 +1528,13 @@ class TranscriberApp(CTk):
             "mode": self.mode_var.get(), "model": self.model_var.get(),
             "provider": self.api_provider_var.get(), "api_key": self.api_key_entry.get().strip(),
             "hf_token": self.hf_token_entry.get().strip(), "speakers": self.speakers_var.get(),
-            "diarize": self.diarize_var.get(), "input": self.current_file,
-            "output": OUTPUT_DIR / (self.current_file.stem + "_" + datetime.now().strftime("%Y%m%d-%H%M%S-%f")),
+            "diarize": HAS_NEMO and self.diarize_var.get(), "input": self.current_file,
+            "output": self._batch_folder,
         }
         if self._batch_settings is None:
             self._batch_settings = {k: v for k, v in self._job.items() if k not in ("input", "output")}
-            self._batch_output_root = OUTPUT_DIR
         else:
             self._job.update(self._batch_settings)
-            self._job["output"] = self._batch_output_root / self._job["output"].name
         thread = threading.Thread(target=self._run_transcription, daemon=True)
         thread.start()
 
@@ -1556,6 +1569,16 @@ class TranscriberApp(CTk):
         return sys.executable
 
     def _run_transcription(self):
+        try:
+            with tempfile.TemporaryDirectory(prefix="carpaccio-result-") as stage:
+                self._run_worker(Path(stage))
+        except Exception as exc:
+            self._post(0, lambda msg=str(exc): self._log(msg, tag="error"))
+        finally:
+            self._process = None
+            self._post(0, self._reset_ui)
+
+    def _run_worker(self, stage):
         try:
             env = os.environ.copy()
             env["PYTHONIOENCODING"] = "utf-8"
@@ -1597,7 +1620,7 @@ class TranscriberApp(CTk):
                     "--provider",
                     provider,
                     "--output",
-                    str(self._job["output"]),
+                    str(stage),
                 ]
                 # Detect language from filename or default to ru
                 cmd.extend(["--lang", "ru"])
@@ -1616,7 +1639,7 @@ class TranscriberApp(CTk):
                         "--model",
                         model_key,
                         "--output",
-                        str(self._job["output"]),
+                        str(stage),
                         "--cache",
                         str(SCRIPT_DIR / "models"),
                     ]
@@ -1635,7 +1658,7 @@ class TranscriberApp(CTk):
                         "--lang",
                         "ru",
                         "--output",
-                        str(self._job["output"]),
+                        str(stage),
                         "--cache",
                         str(SCRIPT_DIR / "models"),
                     ]
@@ -1658,7 +1681,7 @@ class TranscriberApp(CTk):
                         "--lang",
                         "ru",
                         "--output",
-                        str(self._job["output"]),
+                        str(stage),
                         "--cache",
                         str(SCRIPT_DIR / "models"),
                     ]
@@ -1677,7 +1700,7 @@ class TranscriberApp(CTk):
                         "--model",
                         model_key,
                         "--output",
-                        str(self._job["output"]),
+                        str(stage),
                         "--cache",
                         str(SCRIPT_DIR / "models"),
                     ]
@@ -1705,6 +1728,8 @@ class TranscriberApp(CTk):
             with log_path.open("w", encoding="utf-8", buffering=1) as log:
                 log.write(f"Input: {self._job['input']}\nModel: {self._job['model']}\n")
                 for line in proc.stdout:
+                    if "[OK] TXT:" in line:
+                        continue  # Worker path is temporary. Log the final path below.
                     log.write(line)
                     self._post(0, lambda l=line.strip(): self._parse_log(l))
                 proc.wait()
@@ -1721,9 +1746,12 @@ class TranscriberApp(CTk):
                 elapsed = f" за {m:02d}:{s:02d}"
 
             if proc.returncode == 0:
-                self.last_output_path = result_file(self._job["output"])
+                self.last_output_path = publish_transcript(stage, self._job["output"])
                 self._job_success = True
                 out_name = self.last_output_path.name
+                with log_path.open("a", encoding="utf-8") as log:
+                    log.write(f"TXT: {self.last_output_path}\n")
+                self._post(0, lambda: self._set_step("save", "done"))
                 self._post(0, lambda: self._log(f"✅ УСПЕХ{elapsed}!", tag="success"))
                 self._post(
                     0,
@@ -1776,9 +1804,6 @@ class TranscriberApp(CTk):
                 ),
             )
             self._post(0, lambda error=str(e): None if self._batch_active else messagebox.showerror("Ошибка", error))
-        finally:
-            self._process = None
-            self._post(0, self._reset_ui)
 
     # --- Spam filters ---
     SKIP_PATTERNS = (
@@ -1894,7 +1919,9 @@ class TranscriberApp(CTk):
         self._open_path(OUTPUT_DIR)
 
     def _open_result_or_dir(self):
-        target = self.last_output_path
+        self._show_result(self.last_output_path)
+
+    def _show_result(self, target):
         if target and target.is_file():
             try:
                 if sys.platform == "win32":
@@ -1992,9 +2019,7 @@ def main():
         _mb.showerror(
             "Carpaccio Transcriber — Ошибка запуска",
             f"Не удалось запустить приложение:\n\n{e}\n\n"
-            f"Попробуйте удалить папку:\n"
-            f"{Path(os.environ.get('LOCALAPPDATA', Path.home())) / 'CarpaccioTranscriber'}\n\n"
-            f"Или запустите из консоли для подробностей:",
+            "Закройте приложение и повторите установку. Настройки и записи удалять не нужно.",
         )
         root.destroy()
         raise

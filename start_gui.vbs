@@ -1,36 +1,13 @@
-' start_gui.vbs — Запуск Carpaccio Transcriber без консоли
-' Двойной клик по этому файлу откроет GUI напрямую
-
-Set WshShell = CreateObject("WScript.Shell")
-Set FSO = CreateObject("Scripting.FileSystemObject")
-scriptDir = FSO.GetParentFolderName(WScript.ScriptFullName)
-
-pythonPath = scriptDir & "\.venv\Scripts\pythonw.exe"
-ffmpegDir = ""
-
-' Find ffmpeg
-Set folder = FSO.GetFolder(scriptDir & "\bin")
-RecursiveSearch folder
-
-Function RecursiveSearch(folder)
-    For Each file In folder.Files
-        If LCase(file.Name) = "ffmpeg.exe" Then
-            ffmpegDir = FSO.GetParentFolderName(file.Path)
-            Exit Function
-        End If
-    Next
-    For Each subFolder In folder.SubFolders
-        RecursiveSearch subFolder
-        If ffmpegDir <> "" Then Exit Function
-    Next
-End Function
-
-' Build command
-envPath = "%PATH%"
-If ffmpegDir <> "" Then
-    envPath = ffmpegDir & ";" & envPath
+Option Explicit
+Dim shell, fs, folder, python, quote
+Set shell = CreateObject("WScript.Shell")
+Set fs = CreateObject("Scripting.FileSystemObject")
+folder = fs.GetParentFolderName(WScript.ScriptFullName)
+python = fs.BuildPath(folder, ".venv\Scripts\pythonw.exe")
+If Not fs.FileExists(python) Then
+    MsgBox "Run Install-Windows.bat first.", vbExclamation, "Carpaccio Transcriber"
+    WScript.Quit 1
 End If
-
-cmd = "cmd /c ""set PATH=" & envPath & " && " & pythonPath & " """ & scriptDir & "\gui.py"""""
-
-WshShell.Run cmd, 0, False
+quote = Chr(34)
+shell.CurrentDirectory = folder
+shell.Run quote & python & quote & " " & quote & fs.BuildPath(folder, "gui.py") & quote, 0, False

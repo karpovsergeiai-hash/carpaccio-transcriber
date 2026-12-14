@@ -1,7 +1,8 @@
 """Shared local paths and output handling for all transcription engines."""
 import os
-import subprocess
-import json
+import sys
+import shutil
+from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -15,8 +16,47 @@ def configure():
     os.environ['NEMO_MODEL_CACHE'] = str(MODELS_DIR / 'nemo')
     os.environ['HF_HUB_DISABLE_XET'] = '1'
     bins = list((ROOT / 'bin').rglob('ffmpeg.exe'))
+    bundled = Path(sys.prefix) / 'Lib/site-packages/ffmpeg/binaries/bin'
+    if not bins and (bundled / 'ffmpeg.exe').is_file():
+        bins = [bundled / 'ffmpeg.exe']
     if bins:
         os.environ['PATH'] = str(bins[0].parent) + os.pathsep + os.environ.get('PATH', '')
+
+
+def create_run_folder(root, inputs):
+    """Reserve one directory per run, including simultaneous launches."""
+    root = Path(root)
+    root.mkdir(exist_ok=True, parents=True)
+    label = inputs[0].stem[:75] if len(inputs) == 1 else 'Очередь'
+    base = f"{label}_{datetime.now():%Y%m%d-%H%M%S}"
+    for number in range(1, 10000):
+        folder = root / (base if number == 1 else f"{base} ({number})")
+        try:
+            folder.mkdir()
+        except FileExistsError:
+            continue
+        return folder
+    raise FileExistsError("Не удалось создать папку результатов")
+
+
+def publish_transcript(work, folder):
+    """Each worker sees only its own output. Never overwrite another recording."""
+    source = result_file(work)
+    for n in range(1, 10000):
+        name = source.name if n == 1 else f"{source.stem} ({n}){source.suffix}"
+        destination = folder / name
+        try:
+            output = destination.open('xb')
+        except FileExistsError:
+            continue
+        try:
+            with output, source.open('rb') as original:
+                shutil.copyfileobj(original, output)
+        except Exception:
+            destination.unlink(missing_ok=True)
+            raise
+        return destination
+    raise FileExistsError("Не удалось подобрать имя расшифровки")
 
 
 def result_file(output_dir):
