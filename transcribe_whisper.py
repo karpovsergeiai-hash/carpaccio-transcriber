@@ -107,6 +107,7 @@ class MLXWhisperModel:
             audio_path,
             path_or_hf_repo=self.model_repo,
             language=language,
+            initial_prompt=options.get("initial_prompt"),
             verbose=None,
             condition_on_previous_text=options.get("condition_on_previous_text", True),
             word_timestamps=options.get("word_timestamps", False),

@@ -1,0 +1,44 @@
+name: Build and test macOS
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'mac/**'
+      - '.github/workflows/mac.yml'
+      - 'setup_mac.sh'
+      - '*-mac.txt'
+permissions:
+  contents: read
+jobs:
+  apple-silicon:
+    runs-on: macos-15
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and mount the disk image
+        run: |
+          bash mac/build.sh
+          hdiutil attach dist/*.dmg -nobrowse -readonly -mountpoint "$RUNNER_TEMP/image"
+          cp -R "$RUNNER_TEMP/image/Carpaccio Transcriber.app" "$RUNNER_TEMP/"
+          hdiutil detach "$RUNNER_TEMP/image"
+      - name: Run first launch from packaged app
+        run: |
+          "$RUNNER_TEMP/Carpaccio Transcriber.app/Contents/MacOS/Carpaccio" --check-install || {
+            tail -80 "$HOME/Library/Application Support/CarpaccioTranscriber/startup.log"
+            exit 1
+          }
+      - name: Exercise queue and transcribe Russian speech
+        run: |
+          src="$PWD"
+          cd "$HOME/Library/Application Support/CarpaccioTranscriber"
+          export PATH="$PWD/.venv/bin:$PATH"
+          mkdir -p tests
+          cp "$src/tests/test_queue.py" tests/
+          python tests/test_queue.py
+          python transcribe_gigaam.py "$src/demo/sound-check.wav" --output "$RUNNER_TEMP/result"
+          grep 'очеред' "$RUNNER_TEMP/result/sound-check.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macOS-arm64
+          path: dist/*.dmg
+          if-no-files-found: error
