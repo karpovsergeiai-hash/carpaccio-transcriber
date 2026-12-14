@@ -43,16 +43,16 @@ GigaAM разбивает длинную запись на фрагменты с
 Это дополнительный вариант для тех, кто хочет сравнить распознавание разговорной речи. Приложение ожидает [Podlodka](https://huggingface.co/bond005/whisper-large-v3-ru-podlodka) в формате **CTranslate2**. Исходные файлы `.safetensors` в эту папку копировать бесполезно.
 
 1. Закройте приложение. Откройте [готовую конвертацию от bzikst на Hugging Face](https://huggingface.co/bzikst/faster-whisper-large-v3-ru-podlodka/tree/67aed7113802ce0b019774ed9d921eab4022d122). Это сторонний вариант модели, в установщик он не входит.
-2. Скачайте пять файлов из таблицы ниже. Сохраните исходные имена, включая расширения.
+2. Нажмите на каждое из пяти имён файлов в таблице ниже, чтобы начать загрузку. Сохраните исходные имена, включая расширения.
 3. Откройте папку моделей Windows из таблицы выше. Создайте внутри неё папку `podlodka-ct2`. Переместите в неё все пять файлов без дополнительной вложенной папки.
 4. Снова откройте приложение и выберите **«Whisper Large V3 · Русская Podlodka»**. Проверьте короткую запись. Если пункта нет, убедитесь, что путь заканчивается на `models\podlodka-ct2\model.bin`.
 
 | Файл | Назначение |
 | --- | --- |
-| `model.bin` | Веса, примерно 3,1 ГБ |
-| `config.json` | Параметры модели |
-| `preprocessor_config.json` | Подготовка звука |
-| `tokenizer.json` | Преобразование текста в токены |
-| `vocabulary.json` | Словарь |
+| [model.bin](https://huggingface.co/bzikst/faster-whisper-large-v3-ru-podlodka/resolve/67aed7113802ce0b019774ed9d921eab4022d122/model.bin?download=true) | Веса, примерно 3,1 ГБ |
+| [config.json](https://huggingface.co/bzikst/faster-whisper-large-v3-ru-podlodka/resolve/67aed7113802ce0b019774ed9d921eab4022d122/config.json?download=true) | Параметры модели |
+| [preprocessor_config.json](https://huggingface.co/bzikst/faster-whisper-large-v3-ru-podlodka/resolve/67aed7113802ce0b019774ed9d921eab4022d122/preprocessor_config.json?download=true) | Подготовка звука |
+| [tokenizer.json](https://huggingface.co/bzikst/faster-whisper-large-v3-ru-podlodka/resolve/67aed7113802ce0b019774ed9d921eab4022d122/tokenizer.json?download=true) | Преобразование текста в токены |
+| [vocabulary.json](https://huggingface.co/bzikst/faster-whisper-large-v3-ru-podlodka/resolve/67aed7113802ce0b019774ed9d921eab4022d122/vocabulary.json?download=true) | Словарь |
 
 Этот способ рассчитан на Windows. У Mac с чипом Apple другой формат моделей Whisper. Дополнения WhisperX и NeMo требуют отдельной настройки окружения. Установка одного файла модели не добавляет разделение по говорящим.
