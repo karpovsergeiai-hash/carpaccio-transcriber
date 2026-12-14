@@ -6,7 +6,7 @@ gigaam @ https://github.com/salute-developers/GigaAM/archive/7447938d791c4f3e643
 faster-whisper==1.2.1
 ctranslate2==4.8.0
 customtkinter==5.2.2
-tkinterdnd2==0.4.3
+tkinterdnd2==0.7.0
 requests>=2.32,<3
 psutil>=6,<8
 soundfile>=0.13,<1
