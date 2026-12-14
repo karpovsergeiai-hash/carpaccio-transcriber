@@ -17,7 +17,7 @@ if [[ "$source_dir" != "$target" ]]; then
 fi
 cd "$target"
 export UV_PYTHON_INSTALL_DIR="$PWD/runtime-mac/python"
-export UV_NO_CONFIG=1 UV_PYTHON_PREFERENCE=only-managed UV_HTTP_TIMEOUT=180
+export UV_NO_CONFIG=1 UV_HTTP_TIMEOUT=180
 export PATH="$PWD/.venv/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 unset PYTHONHOME PYTHONPATH VIRTUAL_ENV
 mkdir -p runtime-mac models/gigaam
