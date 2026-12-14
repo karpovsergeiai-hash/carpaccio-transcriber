@@ -46,7 +46,7 @@ if [[ ! -x .venv/bin/python ]]; then
 fi
 py="$PWD/.venv/bin/python"
 echo "[2/5] Скачиваем библиотеки распознавания"
-"$uv" pip install --python "$py" -r "$source_dir/requirements-mac.txt" -c "$source_dir/constraints-mac.txt"
+(cd "$source_dir" && "$uv" pip install --python "$py" -r requirements-mac.txt -c constraints-mac.txt)
 "$uv" pip check --python "$py"
 echo "[3/5] Подключаем FFmpeg и FFprobe"
 ln -sf "$("$py" -c 'from imageio_ffmpeg import get_ffmpeg_exe; print(get_ffmpeg_exe())')" .venv/bin/ffmpeg
